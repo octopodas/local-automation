@@ -1,0 +1,40 @@
+# ESYOH monthly revenue task example
+# Copy this site entry under `sites:` in your local config.yaml.
+# Credentials are read from DASHBOARD_USER and DASHBOARD_PASS in .env.
+- name: esyoh
+  url: https://www.esyoh.com/publishers/?date_range=this_month&type=&username=
+  login:
+    type: form
+    usernameField: "#username"
+    passwordField: "#password"
+    submitButton: "input[type='submit']"
+    credentials:
+      username: ${DASHBOARD_USER}
+      password: ${DASHBOARD_PASS}
+  tasks:
+    - name: pull-revenue
+      schedule: "0 9,22 * * *"
+      prompt: |
+        Follow this order strictly. On the esyoh publishers page, if the "Show 3 domains with no revenue" control is present, click it once. Then use the `extract` action with selector `body` and format `text` to read the complete dashboard text. Record the visible site rows and the dashboard's exact grand total from that extracted text. Do not navigate away from esyoh until the site revenue values and USD grand total are captured. Never use "unavailable" for dashboard revenue.
+
+        Only after recording the revenue values, navigate once to the NBP API URL below. On the NBP page, use the `extract` action with selector `body` and format `text` to read the JSON response. After that extraction succeeds, return the final `done` result immediately using the captured dashboard values and API response. Do not navigate back to esyoh, toggle between pages, or revisit either page.
+
+        To get the rate, navigate to https://api.nbp.pl/api/exchangerates/rates/a/usd/?format=json. Read `rates[0].mid` as PLN per USD and `rates[0].effectiveDate` as the rate date. This is the latest published NBP average rate, not an intraday market quote. If the endpoint fails or the response is malformed, retry the NBP navigation once and extract the body again. Never invent or estimate a rate; if it remains unavailable, set `usd_pln_rate`, `usd_pln_rate_date`, and `total_revenue_pln` to "unavailable" and state that clearly in the summary.
+
+        You MUST output ONLY this JSON shape (no extra text, no markdown, no code fences):
+        {"action":"done","result":{"sites":[{"name":"<domain>","revenue":"$<amount>"}],"total_revenue":"$<amount>","usd_pln_rate":"<PLN per USD>","usd_pln_rate_date":"<YYYY-MM-DD>","total_revenue_pln":"PLN <amount>"},"summary":"USD/PLN <rate> (NBP <date>); total revenue <PLN amount> PLN."}
+
+        Rules:
+        - All string values must use double quotes and must not contain literal newlines (escape \n as \\n if needed).
+        - Keep each site's `revenue` and `total_revenue` in USD, prefixed with "$" (e.g. "$12.34" or "$0.00"). Preserve the existing dashboard values exactly.
+        - "sites" is a JSON array of {"name", "revenue"} objects — one per site row on the dashboard.
+        - "total_revenue" is the grand total shown on the page; do not sum only the rows that happen to display non-zero revenue.
+        - Calculate `total_revenue_pln` as the dashboard's USD grand total multiplied by the NBP `mid` rate, rounded to two decimal places. Format it as "PLN <amount>".
+        - Include the numeric NBP rate and its `effectiveDate` in `usd_pln_rate` and `usd_pln_rate_date`.
+        - The summary must print the rate, rate date, and converted PLN total so they appear in the task notification.
+        - Do NOT use flat "key: value, key: value" text. Do NOT use "site_name:" or "revenue:" as keys. Use the nested JSON structure above.
+      output:
+        webhooks: true
+      retry:
+        maxAttempts: 3
+        backoffMs: 5000

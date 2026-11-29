@@ -91,6 +91,8 @@ sites:
           backoffMs: 5000
 ```
 
+The ESYOH revenue example in [`examples/esyoh-revenue-task.yaml`](examples/esyoh-revenue-task.yaml) keeps the USD dashboard totals, fetches the latest published USD/PLN average from NBP's API, and reports the conversion with its effective date. It is a daily published reference rate, not an intraday quote.
+
 For OpenAI, set `provider: openai`, choose a vision-capable OpenAI model such as `gpt-5.4`, and set `OPENAI_API_KEY` in `.env`. The integration uses OpenAI's Responses API with response storage disabled.
 
 Credentials use `${VAR_NAME}` syntax to reference environment variables from `.env`.
